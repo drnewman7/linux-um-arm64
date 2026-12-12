@@ -17,7 +17,7 @@ jobs:
       - name: Install host packages
         run: |
           sudo apt-get update
-          sudo apt-get install -y flex bison bc libssl-dev libelf-dev file
+          sudo apt-get install -y flex bison bc libssl-dev libelf-dev file dwarves zlib1g-dev
 
       - name: Locate the Android NDK
         run: |
@@ -198,9 +198,18 @@ jobs:
             --enable INOTIFY_USER \
             --enable CGROUP_PIDS \
             --enable KEYS \
+            --enable DEBUG_INFO \
+            --enable DEBUG_INFO_DWARF4 \
+            --enable DEBUG_INFO_BTF \
+            --enable EXPERT \
+            --enable UML_IOMEM_EMULATION \
+            --enable UML_DMA_EMULATION \
+            --enable CONFIGFS_FS \
+            --enable DRM \
+            --enable DRM_VKMS \
             --set-str LSM "landlock,lockdown,yama,loadpin,safesetid,selinux,ipe,bpf"
           make $MAKE_ARGS LLVM=$NDK_BIN/ olddefconfig
-          grep -E '^CONFIG_(STATIC_LINK|ANDROID_BINDER_IPC|ANDROID_BINDERFS|EROFS_FS|PSI|MEMCG|USER_NS|AUDIT|SECURITY_SELINUX|UNIX98_PTYS|LSM|BLK_DEV_DM|DM_VERITY|CRYPTO_SHA256|FUSE_FS|FS_VERITY|BPF_SYSCALL|SECCOMP|USERFAULTFD)=' .config | tee config-check.txt
+          grep -E '^CONFIG_(STATIC_LINK|ANDROID_BINDER_IPC|ANDROID_BINDERFS|EROFS_FS|PSI|MEMCG|USER_NS|AUDIT|SECURITY_SELINUX|UNIX98_PTYS|LSM|BLK_DEV_DM|DM_VERITY|CRYPTO_SHA256|FUSE_FS|FS_VERITY|BPF_SYSCALL|SECCOMP|USERFAULTFD|DEBUG_INFO_BTF|HAS_IOMEM|DRM|DRM_VKMS)=' .config | tee config-check.txt
 
       - name: Build kernel
         run: |
@@ -217,6 +226,8 @@ jobs:
             cat config-check.txt 2>/dev/null || true
             ls -l linux 2>&1 || true
             file linux 2>&1 || true
+            echo '--- BTF sections in linux'
+            readelf -S linux 2>/dev/null | grep -i btf || echo 'no BTF section found'
             echo '--- last lines of build log ---'
             tail -n 40 build.log 2>/dev/null || true
             echo '```'
